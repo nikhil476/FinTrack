@@ -26,7 +26,7 @@ export async function createExpense(req, res) {
         const result = await db.query(
             `INSERT INTO expenses (user_id, category, description, amount, date) 
              VALUES ($1, $2, $3, $4, $5) RETURNING *`,
-             [req.user.id, category, description, amount, date]
+            [req.user.id, category, description, amount, date]
         );
 
         return res.status(201).json({
@@ -52,7 +52,7 @@ export async function updateExpense(req, res) {
         });
     }
 
-    try{
+    try {
         const result = await db.query(
             `UPDATE expenses
              SET category = $1, description = $2, amount = $3, date = $4
@@ -61,7 +61,7 @@ export async function updateExpense(req, res) {
             [category, description, amount, date, id, req.user.id]
         );
 
-        if(result.rows.lenght === 0) {
+        if (result.rows.length === 0) {
             return res.status(404).json({
                 message: "Expense not found."
             });
@@ -90,7 +90,7 @@ export async function deleteExpense(req, res) {
             [id, req.user.id]
         );
 
-        if(result.rows.length === 0) {
+        if (result.rows.length === 0) {
             return res.status(404).json({
                 message: "Expense Not Found"
             });
@@ -101,7 +101,7 @@ export async function deleteExpense(req, res) {
             expense: result.rows[0]
         });
 
-    } catch(err) {
+    } catch (err) {
         console.log(err);
         return res.status(500).json({
             message: "Internal Server Error"
