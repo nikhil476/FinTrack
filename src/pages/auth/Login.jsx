@@ -2,32 +2,17 @@ import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import "./Login.css";
 
-
 function Login() {
-
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
-    const [user, setUser] = useState({});
     const [message, setMessage] = useState("");
     const [showPassword, setShowPassword] = useState(false);
 
     const navigate = useNavigate();
 
-
-    function handleEmail(event) {
-        const email = event.target.value;
-
-        setEmail(email);
-    }
-
-    function handlePassword(event) {
-        const password = event.target.value;
-
-        setPassword(password);
-    }
-
     async function handleSubmit(event) {
         event.preventDefault();
+        setMessage("");
 
         if (!email.trim() || !password.trim()) {
             setMessage("All fields are required.");
@@ -39,32 +24,32 @@ function Login() {
             return;
         }
 
-        const response = await fetch("https://fintrack-api-da0c.onrender.com/api/auth/login", {
-            method: "POST",
-            credentials: "include",
-            headers: {
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify({
-                email: email,
-                password: password
-            })
-        });
+        try {
+            const response = await fetch(
+                "https://fintrack-api-da0c.onrender.com/api/auth/login",
+                {
+                    method: "POST",
+                    credentials: "include",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({ email, password })
+                }
+            );
 
-        const data = await response.json();
+            const data = await response.json();
 
-        console.log(response.status);
-        console.log(data);
+            if (!response.ok) {
+                setMessage(data.message || "Invalid email or password.");
+                return;
+            }
 
-        setUser(data);
+            navigate("/dashboard");
 
-        if (!response.ok) {
-            setMessage("Invalid email or password.");
-            return;
+        } catch (error) {
+            console.error("Login error:", error);
+            setMessage("Unable to connect to the server. Please try again.");
         }
-
-        navigate("/dashboard");
-
     }
 
     return (
@@ -79,7 +64,7 @@ function Login() {
                         <input
                             id="email"
                             type="email"
-                            onChange={handleEmail}
+                            onChange={(e) => setEmail(e.target.value)}
                             value={email}
                             placeholder="you@email.com"
                             required
@@ -88,11 +73,12 @@ function Login() {
 
                     <div className="form-group">
                         <label htmlFor="password">Password</label>
+
                         <div className="password-wrapper">
                             <input
                                 id="password"
                                 type={showPassword ? "text" : "password"}
-                                onChange={handlePassword}
+                                onChange={(e) => setPassword(e.target.value)}
                                 value={password}
                                 placeholder="Enter your password"
                                 required
@@ -111,7 +97,7 @@ function Login() {
                 </form>
 
                 <p>
-                    Dont have an account? <a href="/register">Create one</a>
+                    Don't have an account? <a href="/register">Create one</a>
                 </p>
 
                 <p>{message}</p>
