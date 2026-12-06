@@ -82,6 +82,17 @@ export async function registerUser(req, res) {
     }
 
     try {
+        const existingUser = await db.query(
+            "SELECT 1 FROM users WHERE LOWER(email) = $1 LIMIT 1",
+            [email]
+        );
+
+        if (existingUser.rows.length > 0) {
+            return res.status(409).json({
+                message: "An account with this email already exists."
+            });
+        }
+
         const passwordHash = await bcrypt.hash(password, 10);
 
         const result = await db.query(
@@ -140,7 +151,7 @@ export async function loginUser(req, res) {
 
     try {
         const result = await db.query(
-            "SELECT id, name, email, password_hash FROM users WHERE email = $1",
+            "SELECT id, name, email, password_hash FROM users WHERE LOWER(email) = $1",
             [email]
         );
 
