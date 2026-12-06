@@ -1,9 +1,12 @@
-import { useState, useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
+import {
+    ArrowRight, CalendarDays, CircleX, LoaderCircle, Plus, ReceiptText, Wallet
+} from "lucide-react";
 import { Navigate, useNavigate } from "react-router-dom";
 import "./Dashboard.css";
 import {
-    LineChart,
-    Line,
+    AreaChart,
+    Area,
     XAxis,
     YAxis,
     CartesianGrid,
@@ -11,33 +14,25 @@ import {
     ResponsiveContainer,
     PieChart,
     Pie,
-    Sector,
-    Legend
 } from "recharts";
 import Transactions from "./transactions/Transactions";
 import Analytics from "./analytics/Analytics";
 
-const categoryColors = [
-    "#65A982",
-    "#729BCB",
-    "#D9A066",
-    "#A18BC1",
-];
-
-function CustomShape(props) {
-    return (
-        <Sector
-            {...props}
-            fill={categoryColors[props.index]}
-        />
-    );
-}
+import Brand from "../../components/Brand.jsx";
+import Sidebar from "./components/Sidebar.jsx";
+import TransactionList from "./components/TransactionList.jsx";
+import CustomShape from "./components/customShape.jsx";
+import { categoryColors, expenseCategories } from "./presentation.js";
 
 function Dashboard() {
     const [activePage, setActivePage] = useState("dashboard");
 
     const [loading, setLoading] = useState(true);
-    const [isAuthenticated, setIsAuthenticated] = useState(false);
+    const [user, setUser] = useState(null);
+    const [sessionError, setSessionError] = useState("");
+    const [sessionAttempt, setSessionAttempt] = useState(0);
+    const [signingOut, setSigningOut] = useState(false);
+    const [logoutError, setLogoutError] = useState("");
     const [isModalOpen, setIsModalOpen] = useState(false);
 
     const [expenseData, setExpenseData] = useState({
@@ -55,15 +50,15 @@ function Dashboard() {
 
     const navigate = useNavigate();
 
-    async function fetchExpenses() {
+    const fetchExpenses = useCallback(async (signal) => {
         setExpensesLoading(true);
         setExpensesError("");
 
         try {
             const response = await fetch(
-                "https://fintrack-api-da0c.onrender.com/api/expenses",
+                "/api/expenses",
                 {
-                    credentials: "include"
+                    credentials: "same-origin", signal
                 }
             );
 
@@ -87,76 +82,84 @@ function Dashboard() {
             );
 
         } catch (err) {
-            console.log("Error fetching expenses:", err);
+            if (err.name === "AbortError") return;
             setExpensesError("Unable to load expenses. Please try again.");
         } finally {
-            setExpensesLoading(false);
+            if (!signal?.aborted) setExpensesLoading(false);
         }
-    }
+    }, []);
 
-    // Verify authentication before fetching expenses
     useEffect(() => {
-        async function verifyAuth() {
+        const controller = new AbortController();
+
+        async function verifySession() {
             try {
-                const response = await fetch(
-                    "https://fintrack-api-da0c.onrender.com/api/auth/me",
-                    {
-                        credentials: "include"
-                    }
-                );
+                const response = await fetch("/api/auth/me", { signal: controller.signal });
+                if (response.status === 401) return;
+                if (!response.ok) throw new Error("Session unavailable");
 
-                if (!response.ok) {
-                    throw new Error("Authentication failed");
-                }
-
-                setIsAuthenticated(true);
-
-                await fetchExpenses();
-
+                const session = await response.json();
+                setUser(session.user);
+                await fetchExpenses(controller.signal);
             } catch (error) {
-                console.error("Authentication error:", error);
-                setIsAuthenticated(false);
-                setExpensesLoading(false);
-
+                if (error.name !== "AbortError") {
+                    setSessionError("We couldn’t check your session. Please try again.");
+                }
             } finally {
-                setLoading(false);
+                if (!controller.signal.aborted) setLoading(false);
             }
         }
 
-        verifyAuth();
-    }, []);
+        verifySession();
+        return () => controller.abort();
+    }, [fetchExpenses, sessionAttempt]);
 
-    if (loading) {
-        return <p>Checking authentication...</p>;
+    if (loading || sessionError) {
+        return (
+            <main className="session-page">
+                <div className="surface session-card">
+                    <Brand />
+                    {loading ? (
+                        <p role="status"><LoaderCircle size={18} className="spinner" /> Checking your session…</p>
+                    ) : (
+                        <>
+                            <p role="alert">{sessionError}</p>
+                            <button className="primary-button" onClick={() => {
+                                setLoading(true);
+                                setSessionError("");
+                                setSessionAttempt(attempt => attempt + 1);
+                            }}>Try again</button>
+                        </>
+                    )}
+                </div>
+            </main>
+        );
     }
 
-    if (!isAuthenticated) {
-        return <Navigate to="/login" replace />;
-    }
+    if (!user) return <Navigate to="/login" replace />;
 
     async function handleLogout() {
+        setSigningOut(true);
+        setLogoutError("");
         try {
-            await fetch(
-                "https://fintrack-api-da0c.onrender.com/api/auth/logout",
-                {
-                    method: "POST",
-                    credentials: "include"
-                }
-            );
-        } catch (error) {
-            console.error("Logout error:", error);
-        }
+            const response = await fetch("/api/auth/logout", { method: "POST" });
+            if (!response.ok && response.status !== 401) throw new Error("Sign-out failed");
 
-        navigate("/login");
+            navigate("/login", { replace: true });
+        } catch {
+            setLogoutError("Unable to sign out. Please try again.");
+        } finally {
+            setSigningOut(false);
+        }
     }
 
     const handleDelete = async (id) => {
         try {
             const response = await fetch(
-                `https://fintrack-api-da0c.onrender.com/api/expenses/${id}`,
+                `/api/expenses/${id}`,
                 {
                     method: "DELETE",
-                    credentials: "include"
+                    credentials: "same-origin"
                 }
             );
 
@@ -178,17 +181,15 @@ function Dashboard() {
     };
 
     const handleSave = async (id) => {
-        console.log("handleSave triggered", id);
-
         try {
             const response = await fetch(
-                `https://fintrack-api-da0c.onrender.com/api/expenses/${id}`,
+                `/api/expenses/${id}`,
                 {
                     method: "PUT",
                     headers: {
                         "Content-Type": "application/json"
                     },
-                    credentials: "include",
+                    credentials: "same-origin",
                     body: JSON.stringify({
                         ...editData,
                         amount: Number(editData.amount)
@@ -201,8 +202,6 @@ function Dashboard() {
             if (!response.ok) {
                 throw new Error(data.message);
             }
-
-            console.log(data);
 
             setTransactions(prevTransactions =>
                 prevTransactions.map(transaction =>
@@ -269,13 +268,13 @@ function Dashboard() {
 
         try {
             const response = await fetch(
-                "https://fintrack-api-da0c.onrender.com/api/expenses",
+                "/api/expenses",
                 {
                     method: "POST",
                     headers: {
                         "Content-Type": "application/json"
                     },
-                    credentials: "include",
+                    credentials: "same-origin",
                     body: JSON.stringify({
                         ...expenseData,
                         amount: Number(expenseData.amount),
@@ -289,8 +288,6 @@ function Dashboard() {
             if (!response.ok) {
                 throw new Error(data.message);
             }
-
-            console.log(data);
 
             setTransactions(prev => [
                 ...prev,
@@ -353,13 +350,6 @@ function Dashboard() {
         );
     }).length;
 
-    console.log(
-        transactions.map(t => ({
-            date: t.date,
-            amount: t.amount
-        }))
-    );
-
     const spendingData = Array.from({ length: 6 }, (_, index) => {
         const date = new Date();
 
@@ -407,463 +397,165 @@ function Dashboard() {
         }, {})
     );
 
-    const renderLegend = ({ payload = [] }) => (
-        <ul className="custom-legend">
-            {payload.map((entry, index) => (
-                <li key={index}>
-                    <span
-                        style={{
-                            backgroundColor:
-                                categoryColors[index % categoryColors.length]
-                        }}
-                    />
-                    {entry.value}
-                </li>
-            ))}
-        </ul>
-    );
+    const expenseActions = { editingId, editData, setEditData, setEditingId, handleSave, handleDelete };
+    const monthLabel = new Intl.DateTimeFormat("en-IN", { month: "long", year: "numeric" }).format(new Date());
+    const recentTransactions = [...transactions].sort((a, b) => Number(b.id) - Number(a.id)).slice(0, 3);
+
+    function changePage(page) {
+        setActivePage(page);
+        setMenuOpen(false);
+    }
 
     return (
         <div className="dashboard">
-            <aside className="sidebar">
-
-                <button
-                    className="mobile-menu-btn"
-                    onClick={() => setMenuOpen(!menuOpen)}
-                >
-                    ☰
-                </button>
-
-                <h2>FinTrack</h2>
-
-                {menuOpen && (
-                    <div
-                        className="mobile-menu-overlay"
-                        onClick={() => setMenuOpen(false)}
-                    />
-                )}
-
-                <nav className={menuOpen ? "open" : ""}>
-                    <button
-                        onClick={() => {
-                            setActivePage("dashboard");
-                            setMenuOpen(false);
-                        }}
-                    >
-                        Dashboard
-                    </button>
-
-                    <button
-                        onClick={() => {
-                            setActivePage("transactions");
-                            setMenuOpen(false);
-                        }}
-                    >
-                        Transactions
-                    </button>
-
-                    <button
-                        onClick={() => {
-                            setActivePage("analytics");
-                            setMenuOpen(false);
-                        }}
-                    >
-                        Analytics
-                    </button>
-                </nav>
-
-                <button onClick={handleLogout}>
-                    Logout
-                </button>
-
-            </aside>
-
+            <Sidebar
+                activePage={activePage}
+                onPageChange={changePage}
+                menuOpen={menuOpen}
+                setMenuOpen={setMenuOpen}
+                user={user}
+                onLogout={handleLogout}
+                signingOut={signingOut}
+                logoutError={logoutError}
+            />
             <main className="main-content">
-
                 {activePage === "dashboard" && (
-                    <div>
-                        <header className="dashboard-header">
+                    <section>
+                        <header className="page-header">
                             <div>
                                 <h1>Dashboard</h1>
-                                <p>
-                                    Track your spendings and understand yout money.
-                                </p>
+                                <p>Your spending at a glance.</p>
                             </div>
-
-                            <button
-                                className="add-expense-btn"
-                                onClick={() => setIsModalOpen(true)}
-                            >
-                                + Add Expense
+                            <button className="primary-button" onClick={() => setIsModalOpen(true)}>
+                                <Plus size={18} /> Add expense
                             </button>
                         </header>
 
-                        <section>
-                            <div className="summary-cards">
-                                <div className="spent-card">
-                                    <h2>Total Spent</h2>
-                                    <p>
-                                        ₹{totalSpent.toLocaleString("en-IN")}
-                                    </p>
+                        <div className="summary-cards">
+                            <article className="summary-card summary-feature">
+                                <div className="summary-label"><span className="metric-icon"><Wallet size={18} /></span> Total spent</div>
+                                <strong>₹{totalSpent.toLocaleString("en-IN")}</strong>
+                                <small>All recorded expenses</small>
+                            </article>
+                            <article className="summary-card surface">
+                                <div className="summary-label"><span className="metric-icon"><CalendarDays size={18} /></span> This month</div>
+                                <strong>₹{monthlySpent.toLocaleString("en-IN")}</strong>
+                                <small>{monthLabel}</small>
+                            </article>
+                            <article className="summary-card surface">
+                                <div className="summary-label"><span className="metric-icon"><ReceiptText size={18} /></span> Transactions this month</div>
+                                <strong>{transactionCount}</strong>
+                                <small>{monthLabel}</small>
+                            </article>
+                        </div>
+
+                        <div className="charts">
+                            <article className="surface chart-card">
+                                <div className="section-header">
+                                    <div><h2>Spending trends</h2><p>Last 6 months</p></div>
                                 </div>
-
-                                <div className="month-card">
-                                    <h2>This Month</h2>
-                                    <p>
-                                        ₹{monthlySpent.toLocaleString("en-IN")}
-                                    </p>
+                                <div className="dashboard-chart-container">
+                                    <ResponsiveContainer width="100%" height="100%">
+                                        <AreaChart data={spendingData} margin={{ top: 9, right: 12, left: 0, bottom: 0 }}>
+                                            <defs>
+                                                <linearGradient id="spending-fill" x1="0" y1="0" x2="0" y2="1">
+                                                    <stop offset="0%" stopColor="#6bbb94" stopOpacity={0.38} />
+                                                    <stop offset="100%" stopColor="#6bbb94" stopOpacity={0.05} />
+                                                </linearGradient>
+                                            </defs>
+                                            <CartesianGrid vertical={false} stroke="#e2e9e3" strokeDasharray="4 4" />
+                                            <XAxis dataKey="month" axisLine={false} tickLine={false} tickMargin={10} />
+                                            <YAxis axisLine={false} tickLine={false} width={58} tickFormatter={value => `₹${new Intl.NumberFormat("en-IN", { notation: "compact" }).format(value)}`} />
+                                            <Tooltip formatter={value => [`₹${Number(value).toLocaleString("en-IN")}`, "Spent"]} />
+                                            <Area type="monotone" dataKey="amount" isAnimationActive={false} stroke="#267a60" strokeWidth={3} fill="url(#spending-fill)" />
+                                        </AreaChart>
+                                    </ResponsiveContainer>
                                 </div>
+                            </article>
 
-                                <div className="summary-transaction-card">
-                                    <h2>Transactions/Mth</h2>
-                                    <p>{transactionCount}</p>
-                                </div>
-                            </div>
-
-                            <div className="charts">
-                                <div className="chart-card">
-                                    <h2>Spending Trends</h2>
-
-                                    <div className="dashboard-chart-container">
-                                        <ResponsiveContainer
-                                            width="100%"
-                                            height="100%"
-                                        >
-                                            <LineChart data={spendingData}>
-                                                <CartesianGrid strokeDasharray="3 3" />
-                                                <XAxis dataKey="month" />
-                                                <YAxis />
-                                                <Tooltip />
-
-                                                <Line
-                                                    type="monotone"
-                                                    dataKey="amount"
-                                                    stroke="#16a34a"
-                                                    strokeWidth={3}
-                                                />
-                                            </LineChart>
-                                        </ResponsiveContainer>
-                                    </div>
-                                </div>
-
-                                <div className="chart-card">
-                                    <h2>Category Breakdown</h2>
-
-                                    <div className="dashboard-chart-container">
-                                        <ResponsiveContainer
-                                            width="100%"
-                                            height="100%"
-                                        >
-                                            <PieChart>
-                                                <Pie
-                                                    data={categoryData}
-                                                    dataKey="amount"
-                                                    nameKey="category"
-                                                    innerRadius={45}
-                                                    outerRadius={60}
-                                                    shape={(props) => (
-                                                        <CustomShape {...props} />
-                                                    )}
-                                                    label={({ percent }) =>
-                                                        `${(percent * 100).toFixed(0)}%`
-                                                    }
-                                                    labelLine={false}
-                                                />
-
-                                                <Tooltip />
-                                                <Legend content={renderLegend} />
-                                            </PieChart>
-                                        </ResponsiveContainer>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div
-                                className={`transaction-container ${
-                                    editingId !== null ? "focus-mode" : ""
-                                }`}
-                            >
-                                <div className="transaction-card">
-                                    <h2>Recent Transactions</h2>
-
-                                    <div className="transaction-row transaction-header">
-                                        <span>Category</span>
-                                        <span>Description</span>
-                                        <span>Date</span>
-                                        <span>Amount</span>
-                                        <span>Actions</span>
-                                    </div>
-
-                                    {expensesLoading && (
-                                        <p>Loading expenses...</p>
-                                    )}
-
-                                    {expensesError && (
-                                        <div>
-                                            <p>{expensesError}</p>
-                                            <button onClick={fetchExpenses}>
-                                                Retry
-                                            </button>
+                            <article className="surface chart-card category-card">
+                                <div className="section-header"><div><h2>Category breakdown</h2><p>All recorded expenses</p></div></div>
+                                {categoryData.length > 0 ? (
+                                    <>
+                                        <div className="category-chart">
+                                            <ResponsiveContainer width="100%" height="100%">
+                                                <PieChart>
+                                                    <Pie data={categoryData} dataKey="amount" nameKey="category" innerRadius="64%" outerRadius="94%" paddingAngle={4} stroke="none" shape={CustomShape} isAnimationActive={false} />
+                                                    <Tooltip formatter={value => `₹${Number(value).toLocaleString("en-IN")}`} />
+                                                </PieChart>
+                                            </ResponsiveContainer>
                                         </div>
-                                    )}
+                                        <ul className="custom-legend">
+                                            {categoryData.map(({ category, amount }, index) => (
+                                                <li key={category}>
+                                                    <span style={{ backgroundColor: categoryColors[index % categoryColors.length] }} />
+                                                    {category}
+                                                    <strong>{(amount / totalSpent * 100).toFixed(0)}%</strong>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    </>
+                                ) : (
+                                    <div className="category-empty"><div className="empty-ring" /><p>No category data yet</p></div>
+                                )}
+                            </article>
+                        </div>
 
-                                    {!expensesLoading &&
-                                        !expensesError &&
-                                        transactions.length === 0 && (
-                                            <p>
-                                                No expenses yet. Add your first expense!
-                                            </p>
-                                        )}
-
-                                    {[...transactions]
-                                        .sort(
-                                            (a, b) =>
-                                                Number(b.id) - Number(a.id)
-                                        )
-                                        .slice(0, 3)
-                                        .map(transaction => (
-                                            <div
-                                                className={`transaction-row ${
-                                                    editingId === transaction.id
-                                                        ? "editing"
-                                                        : ""
-                                                }`}
-                                                key={transaction.id}
-                                                onBlur={e => {
-                                                    if (
-                                                        !e.currentTarget.contains(
-                                                            e.relatedTarget
-                                                        )
-                                                    ) {
-                                                        handleSave(transaction.id);
-                                                    }
-                                                }}
-                                            >
-                                                {editingId === transaction.id ? (
-                                                    <select
-                                                        value={editData.category}
-                                                        onChange={e =>
-                                                            setEditData({
-                                                                ...editData,
-                                                                category: e.target.value
-                                                            })
-                                                        }
-                                                    >
-                                                        <option value="🍔 Food">
-                                                            🍔 Food
-                                                        </option>
-                                                        <option value="🚕 Transport">
-                                                            🚕 Transport
-                                                        </option>
-                                                        <option value="🛍️ Shopping">
-                                                            🛍️ Shopping
-                                                        </option>
-                                                        <option value="💡 Bills">
-                                                            💡 Bills
-                                                        </option>
-                                                    </select>
-                                                ) : (
-                                                    <span data-label="Category">
-                                                        {transaction.category}
-                                                    </span>
-                                                )}
-
-                                                {editingId === transaction.id ? (
-                                                    <input
-                                                        value={editData.description}
-                                                        onChange={e =>
-                                                            setEditData({
-                                                                ...editData,
-                                                                description: e.target.value
-                                                            })
-                                                        }
-                                                    />
-                                                ) : (
-                                                    <span data-label="Description">
-                                                        {transaction.description}
-                                                    </span>
-                                                )}
-
-                                                <span data-label="Date">
-                                                    {transaction.date}
-                                                </span>
-
-                                                {editingId === transaction.id ? (
-                                                    <input
-                                                        type="number"
-                                                        value={editData.amount}
-                                                        onChange={e =>
-                                                            setEditData({
-                                                                ...editData,
-                                                                amount: e.target.value
-                                                            })
-                                                        }
-                                                    />
-                                                ) : (
-                                                    <span data-label="Amount">
-                                                        - ₹{transaction.amount}
-                                                    </span>
-                                                )}
-
-                                                <div className="transaction-actions">
-                                                    <button
-                                                        onClick={() => {
-                                                            setEditData({
-                                                                ...transaction
-                                                            });
-                                                            setEditingId(
-                                                                transaction.id
-                                                            );
-                                                        }}
-                                                        data-label="Actions"
-                                                    >
-                                                        ✏️
-                                                    </button>
-
-                                                    <button
-                                                        data-label="Actions"
-                                                        onClick={() =>
-                                                            handleDelete(
-                                                                transaction.id
-                                                            )
-                                                        }
-                                                    >
-                                                        🗑️
-                                                    </button>
-                                                </div>
-                                            </div>
-                                        ))}
-
-                                    <button
-                                        className="view-all-btn"
-                                        onClick={() =>
-                                            setActivePage("transactions")
-                                        }
-                                    >
-                                        View All Transactions →
-                                    </button>
-                                </div>
+                        <article className="surface ledger">
+                            <div className="section-header">
+                                <h2>Recent transactions</h2>
+                                <button className="text-button" onClick={() => changePage("transactions")}>View all <ArrowRight size={16} /></button>
                             </div>
-                        </section>
-                    </div>
+                            {expensesLoading && <p className="section-status" role="status">Loading expenses…</p>}
+                            {expensesError && (
+                                <div className="section-status">
+                                    <p role="alert">{expensesError}</p>
+                                    <button className="secondary-button" onClick={() => fetchExpenses()}>Retry</button>
+                                </div>
+                            )}
+                            {!expensesLoading && !expensesError && <TransactionList transactions={recentTransactions} {...expenseActions} />}
+                        </article>
+                    </section>
                 )}
 
                 {activePage === "transactions" && (
-                    <Transactions
-                        transactions={transactions}
-                        editingId={editingId}
-                        editData={editData}
-                        setEditData={setEditData}
-                        setEditingId={setEditingId}
-                        handleSave={handleSave}
-                        handleDelete={handleDelete}
-                    />
+                    <Transactions transactions={transactions} loading={expensesLoading} error={expensesError} onRetry={() => fetchExpenses()} {...expenseActions} />
                 )}
 
-                {activePage === "analytics" && (
-                    <Analytics
-                        transactions={transactions}
-                    />
-                )}
-
+                {activePage === "analytics" && <Analytics transactions={transactions} />}
             </main>
 
             {isModalOpen && (
                 <div className="expense-modal">
-                    <form
-                        className="expense-modal-content"
-                        onSubmit={handleAddExpense}
-                    >
-                        <h2>Add Expense</h2>
-
-                        <div className="form-group">
-                            <label>Amount</label>
-
-                            <input
-                                type="number"
-                                placeholder="Enter Amount"
-                                value={expenseData.amount}
-                                required
-                                min="0.01"
-                                max="10000000"
-                                step="0.01"
-                                onChange={e => {
-                                    setExpenseData({
-                                        ...expenseData,
-                                        amount: e.target.value
-                                    });
-                                }}
-                            />
+                    <form className="expense-modal-content surface" onSubmit={handleAddExpense} role="dialog" aria-modal="true" aria-labelledby="expense-title">
+                        <div className="modal-heading">
+                            <h2 id="expense-title">Add expense</h2>
+                            <button type="button" className="icon-button" aria-label="Close expense form" onClick={handleCloseModal}><CircleX size={22} /></button>
                         </div>
-
                         <div className="form-group">
-                            <label>Category</label>
-
-                            <select
-                                value={expenseData.category}
-                                required
-                                onChange={e =>
-                                    setExpenseData({
-                                        ...expenseData,
-                                        category: e.target.value
-                                    })
-                                }
-                            >
-                                <option value="">
-                                    Select category
-                                </option>
-                                <option value="🍔 Food">
-                                    🍔 Food
-                                </option>
-                                <option value="🚕 Transport">
-                                    🚕 Transport
-                                </option>
-                                <option value="🛍️ Shopping">
-                                    🛍️ Shopping
-                                </option>
-                                <option value="💡 Bills">
-                                    💡 Bills
-                                </option>
+                            <label htmlFor="expense-amount">Amount (₹)</label>
+                            <input id="expense-amount" type="number" placeholder="0.00" value={expenseData.amount} required min="0.01" max="10000000" step="0.01"
+                                onChange={event => setExpenseData({ ...expenseData, amount: event.target.value })} />
+                        </div>
+                        <div className="form-group">
+                            <label htmlFor="expense-category">Category</label>
+                            <select id="expense-category" value={expenseData.category} required onChange={event => setExpenseData({ ...expenseData, category: event.target.value })}>
+                                <option value="">Select a category</option>
+                                {expenseCategories.map(category => <option key={category}>{category}</option>)}
                             </select>
                         </div>
-
                         <div className="form-group">
-                            <label>Description</label>
-
-                            <input
-                                type="text"
-                                placeholder="e.g. Lunch, Uber, Groceries"
-                                value={expenseData.description}
-                                required
-                                minLength={2}
-                                maxLength={100}
-                                onChange={e =>
-                                    setExpenseData({
-                                        ...expenseData,
-                                        description: e.target.value
-                                    })
-                                }
-                            />
+                            <label htmlFor="expense-description">Description</label>
+                            <input id="expense-description" type="text" placeholder="e.g. Groceries" value={expenseData.description} required minLength={2} maxLength={100}
+                                onChange={event => setExpenseData({ ...expenseData, description: event.target.value })} />
                         </div>
-
-                        <button
-                            type="submit"
-                            className="save-expense-btn"
-                        >
-                            Save Expense
-                        </button>
-
-                        <button
-                            type="button"
-                            className="close-modal-btn"
-                            onClick={handleCloseModal}
-                        >
-                            X
-                        </button>
+                        <div className="modal-actions">
+                            <button type="button" className="secondary-button" onClick={handleCloseModal}>Cancel</button>
+                            <button type="submit" className="primary-button">Save expense</button>
+                        </div>
                     </form>
                 </div>
             )}
-
         </div>
     );
 }

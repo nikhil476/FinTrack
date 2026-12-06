@@ -93,6 +93,7 @@ Create a `.env` file in the project root:
 ```env
 DATABASE_URL=your_postgresql_connection_string
 JWT_SECRET=your_secure_random_secret
+# Set DATABASE_SSL=false for local PostgreSQL without TLS
 ```
 
 Never commit your `.env` file or expose your credentials.
@@ -118,6 +119,8 @@ The frontend will run at:
 The backend will run at:
 
 `http://localhost:3000`
+
+Vite forwards `/api` requests to the local backend. If the backend uses a different port, set `API_PROXY_TARGET` to its URL. On Vercel, `vercel.json` forwards `/api` to Render so the session cookie is set on the frontend domain.
 
 ## 🗄️ Database
 
