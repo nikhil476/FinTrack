@@ -1,3 +1,6 @@
+import { formatExpenseDate } from "../../../dateUtils.js";
+import "./Transactions.css";
+
 function Transactions({
     transactions,
     editingId,
@@ -25,7 +28,10 @@ function Transactions({
                                 className={`transaction-row ${editingId === transaction.id ? "editing" : ""}`}
                                 key={transaction.id}
                                 onBlur={(e) => {
-                                    if (!e.currentTarget.contains(e.relatedTarget)) {
+                                    if (
+                                        editingId === transaction.id &&
+                                        !e.currentTarget.contains(e.relatedTarget)
+                                    ) {
                                         handleSave(transaction.id);
                                     }
                                 }}
@@ -52,6 +58,9 @@ function Transactions({
                                 {editingId === transaction.id ? (
                                     <input
                                         value={editData.description}
+                                        minLength={2}
+                                        maxLength={100}
+                                        aria-label="Edit description"
                                         onChange={(e) =>
                                             setEditData({
                                                 ...editData,
@@ -63,11 +72,15 @@ function Transactions({
                                     <span data-label="Description">{transaction.description}</span>
                                 )}
 
-                                <span data-label="Date">{transaction.date}</span>
+                                <span data-label="Date">{formatExpenseDate(transaction.date)}</span>
 
                                 {editingId === transaction.id ? (
                                     <input
                                         type="number"
+                                        min="0.01"
+                                        max="10000000"
+                                        step="0.01"
+                                        aria-label="Edit amount"
                                         value={editData.amount}
                                         onChange={(e) =>
                                             setEditData({
@@ -81,13 +94,13 @@ function Transactions({
                                 )}
 
                                 <div className="transaction-actions">
-                                    <button onClick={() => {
+                                    <button type="button" aria-label="Edit transaction" onClick={() => {
                                         setEditData({ ...transaction });
                                         setEditingId(transaction.id);
                                     }}
                                         data-label="Actions"
                                     >✏️</button>
-                                    <button data-label="Actions" onClick={() => handleDelete(transaction.id)}>🗑️</button>
+                                    <button type="button" aria-label="Delete transaction" data-label="Actions" onClick={() => handleDelete(transaction.id)}>🗑️</button>
                                 </div>
                             </div>
                         )))}
