@@ -8,16 +8,13 @@ import {
     CartesianGrid,
     Tooltip,
     ResponsiveContainer,
-    PieChart,
-    Pie,
     Legend,
 } from "recharts";
 
 import "./Analytics.css";
 
-import CustomShape, {
-    categoryColors,
-} from "../components/customShape.jsx";
+import { categoryColors } from "../components/customShape.jsx";
+import { parseLocalDate } from "../../../dateUtils.js";
 
 
 function Analytics({ transactions }) {
@@ -31,7 +28,7 @@ function Analytics({ transactions }) {
     // Helper: Get transactions between two dates
     const getTransactionsInRange = (start, end) => {
         return transactions.filter((transaction) => {
-            const date = new Date(transaction.date);
+            const date = parseLocalDate(transaction.date);
             return date >= start && date < end;
         });
     };
@@ -146,14 +143,6 @@ function Analytics({ transactions }) {
             (categoryTotals[category] || 0) +
             Number(transaction.amount);
     });
-
-
-    const categoryData = Object.entries(categoryTotals).map(
-        ([category, amount]) => ({
-            category,
-            amount,
-        })
-    );
 
 
     // Category spending over time
@@ -276,13 +265,14 @@ function Analytics({ transactions }) {
         insightData = currentQuarterTransactions;
         previousData = previousQuarterTransactions;
 
-        average = getTotal(insightData) / 3;
+        const elapsedQuarterMonths = currentMonth - quarterStart.getMonth() + 1;
+        average = getTotal(insightData) / elapsedQuarterMonths;
 
     } else {
         insightData = currentYearTransactions;
         previousData = previousYearTransactions;
 
-        average = getTotal(insightData) / 12;
+        average = getTotal(insightData) / (currentMonth + 1);
     }
 
 
@@ -297,7 +287,7 @@ function Analytics({ transactions }) {
         const monthTotals = {};
 
         insightData.forEach((transaction) => {
-            const date = new Date(transaction.date);
+            const date = parseLocalDate(transaction.date);
 
             const month = date.toLocaleDateString("en-US", {
                 month: "short",
@@ -520,7 +510,9 @@ function Analytics({ transactions }) {
                                     className={
                                         insightTotal > previousTotal
                                             ? "spending-increase"
-                                            : "spending-decrease"
+                                            : insightTotal < previousTotal
+                                                ? "spending-decrease"
+                                                : ""
                                     }
                                 >
                                     {spendingChange}
