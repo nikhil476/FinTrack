@@ -4,6 +4,7 @@ import "./Transactions.css";
 function Transactions({
     transactions,
     editingId,
+    savingId,
     editData,
     setEditData,
     setEditingId,
@@ -27,15 +28,7 @@ function Transactions({
                             <div
                                 className={`transaction-row ${editingId === transaction.id ? "editing" : ""}`}
                                 key={transaction.id}
-                                onBlur={(e) => {
-                                    if (
-                                        editingId === transaction.id &&
-                                        !e.currentTarget.contains(e.relatedTarget)
-                                    ) {
-                                        handleSave(transaction.id);
-                                    }
-                                }}
-                            >
+>
                                 {editingId === transaction.id ? (
                                     <select
                                         value={editData.category}
@@ -94,13 +87,51 @@ function Transactions({
                                 )}
 
                                 <div className="transaction-actions">
-                                    <button type="button" aria-label="Edit transaction" onClick={() => {
-                                        setEditData({ ...transaction });
-                                        setEditingId(transaction.id);
-                                    }}
-                                        data-label="Actions"
-                                    >✏️</button>
-                                    <button type="button" aria-label="Delete transaction" data-label="Actions" onClick={() => handleDelete(transaction.id)}>🗑️</button>
+                                    {editingId === transaction.id ? (
+                                        <>
+                                            <button
+                                                type="button"
+                                                className="transaction-save-btn"
+                                                onClick={() => handleSave(transaction.id)}
+                                                disabled={savingId === transaction.id}
+                                            >
+                                                {savingId === transaction.id ? "Saving..." : "Save"}
+                                            </button>
+                                            <button
+                                                type="button"
+                                                className="transaction-cancel-btn"
+                                                onClick={() => {
+                                                    setEditingId(null);
+                                                    setEditData({});
+                                                }}
+                                                disabled={savingId === transaction.id}
+                                            >
+                                                Cancel
+                                            </button>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <button
+                                                type="button"
+                                                aria-label="Edit transaction"
+                                                onClick={() => {
+                                                    setEditData({ ...transaction });
+                                                    setEditingId(transaction.id);
+                                                }}
+                                                data-label="Actions"
+                                            >
+                                                ✏️
+                                            </button>
+                                            <button
+                                                type="button"
+                                                aria-label="Delete transaction"
+                                                data-label="Actions"
+                                                onClick={() => handleDelete(transaction.id)}
+                                            >
+                                                🗑️
+                                            </button>
+                                        </>
+                                    )}
                                 </div>
                             </div>
                         )))}
