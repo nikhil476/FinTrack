@@ -1,0 +1,45 @@
+.transaction-container {
+    width: 100%;
+    min-width: 0;
+}
+
+.transaction-container .transaction-card {
+    min-width: 0;
+    box-sizing: border-box;
+}
+
+.transaction-container .transaction-card > h1 {
+    margin: 0 0 8px;
+    font-size: 26px;
+    line-height: 1.25;
+}
+
+.transaction-container .transaction-card > p {
+    margin-bottom: 22px;
+    line-height: 1.5;
+}
+
+.transaction-container .transaction-row {
+    min-width: 0;
+}
+
+.transaction-container .transaction-row > span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.transaction-container .transaction-actions {
+    align-items: center;
+}
+
+.transaction-container .transaction-actions button {
+    min-width: 34px;
+    min-height: 34px;
+    border-radius: 6px;
+}
+
+@media (max-width: 768px) {
+    .transaction-container .transaction-card > h1 {
+        font-size: 22px;
+    }
+}
