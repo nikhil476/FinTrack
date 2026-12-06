@@ -13,7 +13,7 @@ import {
 
 import "./Analytics.css";
 
-import { categoryColors } from "../components/customShape.jsx";
+import { categoryColors } from "../components/categoryColors.js";
 import { parseLocalDate } from "../../../dateUtils.js";
 
 
