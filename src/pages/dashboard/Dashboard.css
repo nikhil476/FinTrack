@@ -853,3 +853,19 @@
         width: 100%;
     }
 }
+
+
+.transaction-actions .transaction-save-btn,
+.transaction-actions .transaction-cancel-btn {
+    min-height: 30px;
+    padding: 6px 10px;
+    border: 1px solid currentColor;
+    border-radius: 6px;
+    font-size: 12px;
+}
+
+.transaction-actions button:disabled {
+    opacity: 0.6;
+    cursor: wait;
+    transform: none;
+}
