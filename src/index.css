@@ -1,0 +1,82 @@
+@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap");
+
+:root {
+    font-family: "DM Sans", system-ui, sans-serif;
+    color: #192622;
+    background: #f5f7f5;
+    font-synthesis: none;
+    --heading: "Manrope", system-ui, sans-serif;
+    --ink: #192622;
+    --muted: #64736c;
+    --line: #e1e7e2;
+    --surface: #fff;
+    --canvas: #f5f7f5;
+    --forest: #112824;
+    --green: #17664e;
+    --green-dark: #104c3a;
+    --mint: #bdeec8;
+    --red: #a83c35;
+    --radius: 16px;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; min-width: 320px; }
+h1, h2, h3, p { margin: 0; }
+h1, h2, h3 { font-family: var(--heading); }
+button, input, select { font: inherit; }
+button, select { cursor: pointer; }
+button:disabled { cursor: wait; }
+a { color: inherit; }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible {
+    outline: 3px solid #5ab895;
+    outline-offset: 3px;
+}
+
+.brand { display: inline-flex; align-items: center; gap: 10px; font: 800 22px/1 var(--heading); letter-spacing: -.8px; }
+.brand-mark {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    display: grid;
+    place-items: center;
+    color: var(--forest);
+    background: var(--mint);
+}
+.brand-dot { color: #68b991; }
+
+.primary-button, .secondary-button {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    padding: 10px 15px;
+    font-size: 14px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+.primary-button { background: var(--green); color: #fff; }
+.primary-button:hover:not(:disabled) { background: var(--green-dark); }
+.primary-button:disabled { opacity: .72; }
+.secondary-button { background: #fff; color: var(--ink); border-color: var(--line); }
+.secondary-button:hover { background: #edf4ee; }
+
+.form-group { display: grid; gap: 7px; }
+.form-group > label { font-size: 14px; font-weight: 700; }
+input, select {
+    color: var(--ink);
+    background: var(--surface);
+    width: 100%;
+    min-width: 0;
+    border: 1px solid #d6dfd8;
+    border-radius: 9px;
+    padding: 12px 13px;
+}
+input::placeholder { color: #6f7d76; }
+input:focus, select:focus { border-color: #4f9278; }
+.app-loading { min-height: 100svh; display: grid; place-items: center; color: var(--muted); }
+.spinner { animation: spin 800ms linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }

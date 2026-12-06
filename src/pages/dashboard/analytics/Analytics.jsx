@@ -8,16 +8,12 @@ import {
     CartesianGrid,
     Tooltip,
     ResponsiveContainer,
-    PieChart,
-    Pie,
     Legend,
 } from "recharts";
 
 import "./Analytics.css";
 
-import CustomShape, {
-    categoryColors,
-} from "../components/customShape.jsx";
+import { categoryColors } from "../presentation.js";
 
 
 function Analytics({ transactions }) {
@@ -146,14 +142,6 @@ function Analytics({ transactions }) {
             (categoryTotals[category] || 0) +
             Number(transaction.amount);
     });
-
-
-    const categoryData = Object.entries(categoryTotals).map(
-        ([category, amount]) => ({
-            category,
-            amount,
-        })
-    );
 
 
     // Category spending over time
@@ -362,49 +350,51 @@ function Analytics({ transactions }) {
 
     return (
         <div className="analytics-page">
-            <h1>Analytics</h1>
-            <p>Track how you spent.</p>
+            <header className="page-header">
+                <div><h1>Analytics</h1><p>Explore your spending trends and insights.</p></div>
+            </header>
 
             {transactions.length === 0 ? (
-                <div className="monthly-chart">
+                <div className="surface analytics-card">
                     <h3>No spending data yet</h3>
                     <p>Add your first expense to see your analytics here.</p>
                 </div>
             ) : (
-                <div>
+                <div className="analytics-grid">
 
                     {/* Total Spent */}
-                    <div className="analytics-card">
-                        <h3>Total Spent</h3>
+                    <div className="analytics-total">
+                        <h3>Total spent across all expenses</h3>
                         <h2>₹{totalSpent.toLocaleString("en-IN")}</h2>
                     </div>
 
 
                     {/* Spending Overview */}
-                    <div className="monthly-chart">
+                    <div className="surface analytics-card">
                         <h3>Spending Overview</h3>
-                        <p>last 3 months</p>
+                        <p className="chart-caption">Last 3 months</p>
 
                         <div className="analytics-chart-container">
                             <ResponsiveContainer width="100%" height="100%">
-                                <LineChart data={monthlyData}>
+                                <LineChart data={monthlyData} margin={{ right: 12 }}>
                                     <CartesianGrid
-                                        stroke="#e2e8f0"
+                                        stroke="#e2e9e3" strokeDasharray="4 4"
                                         vertical={false}
                                     />
 
-                                    <XAxis dataKey="month" />
+                                    <XAxis dataKey="month" axisLine={false} tickLine={false} tickMargin={8} />
 
-                                    <YAxis />
+                                    <YAxis axisLine={false} tickLine={false} width={48} />
 
-                                    <Tooltip />
+                                    <Tooltip formatter={value => `₹${Number(value).toLocaleString("en-IN")}`} />
 
                                     <Line
                                         type="monotone"
-                                        dataKey="total"
-                                        stroke="#6366f1"
+                                        isAnimationActive={false}
+                                        dataKey="total" name="Spent"
+                                        stroke="#267a60"
                                         strokeWidth={3}
-                                        dot={{ r: 4, fill: "#6366f1" }}
+                                        dot={{ r: 4, fill: "#267a60" }}
                                         activeDot={{ r: 7 }}
                                     />
                                 </LineChart>
@@ -413,23 +403,23 @@ function Analytics({ transactions }) {
                     </div>
 
                     {/* Category Spending Over Time */}
-                    <div className="monthly-chart">
+                    <div className="surface analytics-card">
                         <h3>Category Spending Over Time</h3>
-                        <p>last 3 months</p>
+                        <p className="chart-caption">Last 3 months</p>
 
                         <div className="analytics-chart-container">
                             <ResponsiveContainer width="100%" height="100%">
-                                <LineChart data={categoryTrendData}>
+                                <LineChart data={categoryTrendData} margin={{ right: 12 }}>
                                     <CartesianGrid
-                                        stroke="#e2e8f0"
+                                        stroke="#e2e9e3" strokeDasharray="4 4"
                                         vertical={false}
                                     />
 
-                                    <XAxis dataKey="month" />
+                                    <XAxis dataKey="month" axisLine={false} tickLine={false} tickMargin={8} />
 
-                                    <YAxis />
+                                    <YAxis axisLine={false} tickLine={false} width={48} />
 
-                                    <Tooltip />
+                                    <Tooltip formatter={value => `₹${Number(value).toLocaleString("en-IN")}`} />
 
                                     <Legend />
 
@@ -437,6 +427,7 @@ function Analytics({ transactions }) {
                                         <Line
                                             key={category}
                                             type="monotone"
+                                            isAnimationActive={false}
                                             dataKey={category}
                                             stroke={
                                                 categoryColors[
@@ -454,12 +445,13 @@ function Analytics({ transactions }) {
 
 
                     {/* Spending Insights */}
-                    <div className="monthly-chart">
+                    <div className="surface analytics-card">
 
                         <div className="insights-header">
                             <h3>Spending Insights</h3>
 
                             <select
+                                aria-label="Spending insights period"
                                 value={insightPeriod}
                                 onChange={(e) =>
                                     setInsightPeriod(e.target.value)
@@ -532,7 +524,7 @@ function Analytics({ transactions }) {
 
 
                     {/* Spending Patterns */}
-                    <div className="monthly-chart">
+                    <div className="surface analytics-card">
                         <h3>Spending Patterns</h3>
 
                         <div className="patterns-list">
