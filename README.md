@@ -88,11 +88,12 @@ npm install
 
 ### 4. Configure environment variables
 
-Create a `.env` file in the project root:
+Create a `.env` file in the project root. The `VITE_API_URL` value is used by the frontend; the other two values are used by the backend:
 
 ```env
 DATABASE_URL=your_postgresql_connection_string
 JWT_SECRET=your_secure_random_secret
+VITE_API_URL=https://fintrack-api-da0c.onrender.com
 ```
 
 Never commit your `.env` file or expose your credentials.
