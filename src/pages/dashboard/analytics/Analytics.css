@@ -354,3 +354,55 @@
     }
 }
 
+
+
+/* Layout refinements using the existing analytics styles. */
+.analytics-page {
+    min-width: 0;
+}
+
+.analytics-card,
+.monthly-chart {
+    min-width: 0;
+    box-sizing: border-box;
+}
+
+.monthly-chart {
+    overflow: hidden;
+}
+
+.analytics-chart-container {
+    min-width: 0;
+    overflow: hidden;
+}
+
+.insights-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.insight-item {
+    min-width: 0;
+}
+
+.insight-item h3,
+.insight-item small,
+.patterns-list p {
+    overflow-wrap: anywhere;
+    line-height: 1.5;
+}
+
+@media (max-width: 768px) {
+    .analytics-page {
+        text-align: left;
+    }
+
+    .analytics-chart-container {
+        width: 100%;
+    }
+}
+
+@media (max-width: 480px) {
+    .insights-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
