@@ -5,6 +5,7 @@ import authRoutes from "./routes/auth.js";
 import expenseRoutes from "./routes/expense.js";
 
 const app = express();
+app.set("trust proxy", 1);
 
 const corsOptions = {
     origin: [
