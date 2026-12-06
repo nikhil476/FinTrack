@@ -230,7 +230,7 @@
     font-size: 14px;
 }
 
-.transaction-row span:amount {
+.transaction-row span[data-label="Amount"] {
     font-weight: 600;
     color: #DC2626;
     text-align: right;
