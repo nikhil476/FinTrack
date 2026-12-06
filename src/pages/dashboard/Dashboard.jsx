@@ -18,13 +18,7 @@ import {
 } from "recharts";
 import Transactions from "./transactions/Transactions";
 import Analytics from "./analytics/Analytics";
-
-const categoryColors = [
-    "#65A982",
-    "#729BCB",
-    "#D9A066",
-    "#A18BC1",
-];
+import { categoryColors } from "./components/categoryColors.js";
 
 function CustomShape(props) {
     return (
