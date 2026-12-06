@@ -57,7 +57,7 @@ border-color: #4f46e5;
 box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.12);
 }
 
-.register-card button {
+.register-card form > button[type="submit"] {
 width: 100%;
 padding: 12px;
 background-color: #4f46e5;
@@ -70,11 +70,11 @@ cursor: pointer;
 transition: background-color 0.2s ease;
 }
 
-.register-card button:hover {
+.register-card form > button[type="submit"]:hover:not(:disabled) {
 background-color: #4338ca;
 }
 
-.register-card button:active {
+.register-card form > button[type="submit"]:active {
 transform: scale(0.99);
 }
 
@@ -98,5 +98,39 @@ transform: scale(0.99);
 .register-card h5 {
     color: #c61700;
     margin-bottom: 24px;
+}
+
+.register-card form > button[type="submit"]:disabled {
+    opacity: 0.65;
+    cursor: wait;
+}
+
+.password-wrapper {
+    position: relative;
+}
+
+.password-wrapper input {
+    width: 100%;
+    padding-right: 52px;
+    box-sizing: border-box;
+}
+
+.password-toggle {
+    position: absolute;
+    top: 50%;
+    right: 12px;
+    transform: translateY(-50%);
+    padding: 4px;
+    border: 0;
+    background: transparent;
+    color: #6b7280;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.password-toggle:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
 }
 
