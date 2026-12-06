@@ -54,7 +54,7 @@
     box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.12);
 }
 
-.login-card button {
+.login-card form > button[type="submit"] {
     width: 100%;
     margin-top: 25px;
     padding: 12px;
@@ -68,7 +68,7 @@
     transition: background-color 0.2s;
 }
 
-.login-card button:hover {
+.login-card form > button[type="submit"]:hover:not(:disabled) {
     background-color: #4338ca;
 }
 
@@ -116,5 +116,16 @@
     right: 12px;
     top: 50%;
     transform: translateY(-50%);
+    padding: 4px;
+    border: 0;
+    background: transparent;
+    color: #6b7280;
+    font-size: 12px;
+    font-weight: 600;
     cursor: pointer;
+}
+
+.password-toggle:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
 }
