@@ -88,7 +88,7 @@ function Dashboard() {
         } finally {
             setExpensesLoading(false);
         }
-    }, [fetchExpenses]);
+    }, []);
 
     // Verify authentication before fetching expenses
     useEffect(() => {
@@ -120,7 +120,7 @@ function Dashboard() {
         }
 
         verifyAuth();
-    }, []);
+    }, [fetchExpenses]);
 
     if (loading) {
         return <p>Checking authentication...</p>;
