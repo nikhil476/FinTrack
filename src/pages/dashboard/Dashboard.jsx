@@ -50,6 +50,7 @@ function Dashboard() {
 
     const [transactions, setTransactions] = useState([]);
     const [editingId, setEditingId] = useState(null);
+    const [savingId, setSavingId] = useState(null);
     const [editData, setEditData] = useState({});
     const [expensesLoading, setExpensesLoading] = useState(true);
     const [expensesError, setExpensesError] = useState("");
@@ -177,6 +178,7 @@ function Dashboard() {
         if (editingId !== id || savingIdRef.current !== null) return;
 
         savingIdRef.current = id;
+        setSavingId(id);
 
         try {
             const response = await fetch(`${API_BASE_URL}/api/expenses/${id}`, {
@@ -216,6 +218,7 @@ function Dashboard() {
             setExpensesError(error.message || "Unable to update expense. Please try again.");
         } finally {
             savingIdRef.current = null;
+            setSavingId(null);
         }
     };
 
@@ -600,12 +603,7 @@ const spendingData = Array.from({ length: 6 }, (_, index) => {
                                                         : ""
                                                 }`}
                                                 key={transaction.id}
-                                                onBlur={e => {
-                                                    if (editingId === transaction.id && !e.currentTarget.contains(e.relatedTarget)) {
-                                                        handleSave(transaction.id);
-                                                    }
-                                                }}
-                                            >
+>
                                                 {editingId === transaction.id ? (
                                                     <select
                                                         value={editData.category}
@@ -673,30 +671,51 @@ const spendingData = Array.from({ length: 6 }, (_, index) => {
                                                 )}
 
                                                 <div className="transaction-actions">
-                                                    <button
-                                                        onClick={() => {
-                                                            setEditData({
-                                                                ...transaction
-                                                            });
-                                                            setEditingId(
-                                                                transaction.id
-                                                            );
-                                                        }}
-                                                        data-label="Actions"
-                                                    >
-                                                        ✏️
-                                                    </button>
-
-                                                    <button
-                                                        data-label="Actions"
-                                                        onClick={() =>
-                                                            handleDelete(
-                                                                transaction.id
-                                                            )
-                                                        }
-                                                    >
-                                                        🗑️
-                                                    </button>
+                                                    {editingId === transaction.id ? (
+                                                        <>
+                                                            <button
+                                                                type="button"
+                                                                className="transaction-save-btn"
+                                                                onClick={() => handleSave(transaction.id)}
+                                                                disabled={savingId === transaction.id}
+                                                            >
+                                                                {savingId === transaction.id ? "Saving..." : "Save"}
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                className="transaction-cancel-btn"
+                                                                onClick={() => {
+                                                                    setEditingId(null);
+                                                                    setEditData({});
+                                                                }}
+                                                                disabled={savingId === transaction.id}
+                                                            >
+                                                                Cancel
+                                                            </button>
+                                                        </>
+                                                    ) : (
+                                                        <>
+                                                            <button
+                                                                type="button"
+                                                                aria-label="Edit transaction"
+                                                                onClick={() => {
+                                                                    setEditData({ ...transaction });
+                                                                    setEditingId(transaction.id);
+                                                                }}
+                                                                data-label="Actions"
+                                                            >
+                                                                ✏️
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                aria-label="Delete transaction"
+                                                                data-label="Actions"
+                                                                onClick={() => handleDelete(transaction.id)}
+                                                            >
+                                                                🗑️
+                                                            </button>
+                                                        </>
+                                                    )}
                                                 </div>
                                             </div>
                                         ))}
@@ -719,6 +738,7 @@ const spendingData = Array.from({ length: 6 }, (_, index) => {
                     <Transactions
                         transactions={transactions}
                         editingId={editingId}
+                        savingId={savingId}
                         editData={editData}
                         setEditData={setEditData}
                         setEditingId={setEditingId}
