@@ -4,12 +4,18 @@ import jwt from "jsonwebtoken";
 
 const TOKEN_LIFETIME_MS = 24 * 60 * 60 * 1000;
 
-const cookieOptions = {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
-    path: "/"
-};
+function getCookieOptions(req) {
+    // Render terminates HTTPS before forwarding requests to the Node process.
+    const forwardedProtocol = req.get("x-forwarded-proto")?.split(",")[0].trim();
+    const isHttps = req.secure || forwardedProtocol === "https";
+
+    return {
+        httpOnly: true,
+        secure: isHttps,
+        sameSite: isHttps ? "none" : "lax",
+        path: "/"
+    };
+}
 
 function isValidEmail(email) {
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
@@ -23,9 +29,9 @@ function createAuthToken(userId) {
     );
 }
 
-function setAuthCookie(res, token) {
+function setAuthCookie(req, res, token) {
     res.cookie("token", token, {
-        ...cookieOptions,
+        ...getCookieOptions(req),
         maxAge: TOKEN_LIFETIME_MS
     });
 }
@@ -86,7 +92,7 @@ export async function registerUser(req, res) {
         const user = result.rows[0];
         const token = createAuthToken(user.id);
 
-        setAuthCookie(res, token);
+        setAuthCookie(req, res, token);
 
         return res.status(201).json({
             message: "Successfully registered.",
@@ -157,7 +163,7 @@ export async function loginUser(req, res) {
         }
 
         const token = createAuthToken(user.id);
-        setAuthCookie(res, token);
+        setAuthCookie(req, res, token);
 
         return res.status(200).json({
             message: "Login successful.",
@@ -177,7 +183,7 @@ export async function loginUser(req, res) {
 }
 
 export function logoutUser(req, res) {
-    res.clearCookie("token", cookieOptions);
+    res.clearCookie("token", getCookieOptions(req));
 
     return res.status(200).json({
         message: "Logout successful."
