@@ -1,6 +1,8 @@
-import { useState, useEffect } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import "./Dashboard.css";
+import { API_BASE_URL } from "../../api.js";
+import { formatExpenseDate, getLocalDateInputValue, parseLocalDate, toDateInputValue } from "../../dateUtils.js";
 import {
     LineChart,
     Line,
@@ -54,52 +56,46 @@ function Dashboard() {
     const [menuOpen, setMenuOpen] = useState(false);
 
     const navigate = useNavigate();
+    const savingIdRef = useRef(null);
 
-    async function fetchExpenses() {
+    const fetchExpenses = useCallback(async () => {
         setExpensesLoading(true);
         setExpensesError("");
 
         try {
-            const response = await fetch(
-                "https://fintrack-api-da0c.onrender.com/api/expenses",
-                {
-                    credentials: "include"
-                }
-            );
+            const response = await fetch(`${API_BASE_URL}/api/expenses`, {
+                credentials: "include"
+            });
 
-            const data = await response.json();
+            const data = await response.json().catch(() => ({}));
 
             if (!response.ok) {
-                throw new Error(data.message);
+                throw new Error(data.message || "Unable to load expenses.");
             }
 
-            setTransactions(
-                data.expenses.map(expense => ({
-                    ...expense,
-                    amount: Number(expense.amount),
-                    date: new Date(expense.date).toLocaleDateString("en-US", {
-                        timeZone: "UTC",
-                        month: "short",
-                        day: "numeric",
-                        year: "numeric"
-                    })
-                }))
-            );
+            if (!Array.isArray(data.expenses)) {
+                throw new Error("The server returned an invalid expense list.");
+            }
 
-        } catch (err) {
-            console.log("Error fetching expenses:", err);
-            setExpensesError("Unable to load expenses. Please try again.");
+            setTransactions(data.expenses.map((expense) => ({
+                ...expense,
+                amount: Number(expense.amount),
+                date: toDateInputValue(expense.date)
+            })));
+        } catch (error) {
+            console.error("Error fetching expenses:", error);
+            setExpensesError(error.message || "Unable to load expenses. Please try again.");
         } finally {
             setExpensesLoading(false);
         }
-    }
+    }, [fetchExpenses]);
 
     // Verify authentication before fetching expenses
     useEffect(() => {
         async function verifyAuth() {
             try {
                 const response = await fetch(
-                    "https://fintrack-api-da0c.onrender.com/api/auth/me",
+                    `${API_BASE_URL}/api/auth/me`,
                     {
                         credentials: "include"
                     }
@@ -137,7 +133,7 @@ function Dashboard() {
     async function handleLogout() {
         try {
             await fetch(
-                "https://fintrack-api-da0c.onrender.com/api/auth/logout",
+                `${API_BASE_URL}/api/auth/logout`,
                 {
                     method: "POST",
                     credentials: "include"
@@ -153,7 +149,7 @@ function Dashboard() {
     const handleDelete = async (id) => {
         try {
             const response = await fetch(
-                `https://fintrack-api-da0c.onrender.com/api/expenses/${id}`,
+                `${API_BASE_URL}/api/expenses/${id}`,
                 {
                     method: "DELETE",
                     credentials: "include"
@@ -178,57 +174,48 @@ function Dashboard() {
     };
 
     const handleSave = async (id) => {
-        console.log("handleSave triggered", id);
+        if (editingId !== id || savingIdRef.current !== null) return;
+
+        savingIdRef.current = id;
 
         try {
-            const response = await fetch(
-                `https://fintrack-api-da0c.onrender.com/api/expenses/${id}`,
-                {
-                    method: "PUT",
-                    headers: {
-                        "Content-Type": "application/json"
-                    },
-                    credentials: "include",
-                    body: JSON.stringify({
-                        ...editData,
-                        amount: Number(editData.amount)
-                    })
-                }
-            );
+            const response = await fetch(`${API_BASE_URL}/api/expenses/${id}`, {
+                method: "PUT",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                credentials: "include",
+                body: JSON.stringify({
+                    ...editData,
+                    amount: Number(editData.amount),
+                    date: toDateInputValue(editData.date)
+                })
+            });
 
-            const data = await response.json();
+            const data = await response.json().catch(() => ({}));
 
             if (!response.ok) {
-                throw new Error(data.message);
+                throw new Error(data.message || "Unable to update this expense.");
             }
 
-            console.log(data);
+            setTransactions((previous) => previous.map((transaction) =>
+                transaction.id === id
+                    ? {
+                        ...data.expense,
+                        amount: Number(data.expense.amount),
+                        date: toDateInputValue(data.expense.date)
+                    }
+                    : transaction
+            ));
 
-            setTransactions(prevTransactions =>
-                prevTransactions.map(transaction =>
-                    transaction.id === id
-                        ? {
-                            ...data.expense,
-                            amount: Number(data.expense.amount),
-                            date: new Date(data.expense.date).toLocaleDateString(
-                                "en-US",
-                                {
-                                    timeZone: "UTC",
-                                    month: "short",
-                                    day: "numeric",
-                                    year: "numeric"
-                                }
-                            )
-                        }
-                        : transaction
-                )
-            );
-
-            setEditingId(null);
-            setEditData({});
-
-        } catch (err) {
-            console.log("Error updating expense:", err);
+            setEditingId((currentId) => currentId === id ? null : currentId);
+            setEditData((currentData) => currentData.id === id ? {} : currentData);
+            setExpensesError("");
+        } catch (error) {
+            console.error("Error updating expense:", error);
+            setExpensesError(error.message || "Unable to update expense. Please try again.");
+        } finally {
+            savingIdRef.current = null;
         }
     };
 
@@ -269,7 +256,7 @@ function Dashboard() {
 
         try {
             const response = await fetch(
-                "https://fintrack-api-da0c.onrender.com/api/expenses",
+                `${API_BASE_URL}/api/expenses`,
                 {
                     method: "POST",
                     headers: {
@@ -279,7 +266,7 @@ function Dashboard() {
                     body: JSON.stringify({
                         ...expenseData,
                         amount: Number(expenseData.amount),
-                        date: new Date().toISOString().split("T")[0]
+                        date: getLocalDateInputValue()
                     })
                 }
             );
@@ -290,22 +277,13 @@ function Dashboard() {
                 throw new Error(data.message);
             }
 
-            console.log(data);
 
             setTransactions(prev => [
                 ...prev,
                 {
                     ...data.expense,
                     amount: Number(data.expense.amount),
-                    date: new Date(data.expense.date).toLocaleDateString(
-                        "en-US",
-                        {
-                            timeZone: "UTC",
-                            month: "short",
-                            day: "numeric",
-                            year: "numeric"
-                        }
-                    )
+                    date: toDateInputValue(data.expense.date)
                 }
             ]);
 
@@ -332,7 +310,7 @@ function Dashboard() {
     const currentYear = new Date().getFullYear();
 
     const monthlySpent = transactions.reduce((total, transaction) => {
-        const date = new Date(transaction.date);
+        const date = parseLocalDate(transaction.date);
 
         if (
             date.getMonth() === currentMonth &&
@@ -345,7 +323,7 @@ function Dashboard() {
     }, 0);
 
     const transactionCount = transactions.filter(transaction => {
-        const date = new Date(transaction.date);
+        const date = parseLocalDate(transaction.date);
 
         return (
             date.getMonth() === currentMonth &&
@@ -353,14 +331,7 @@ function Dashboard() {
         );
     }).length;
 
-    console.log(
-        transactions.map(t => ({
-            date: t.date,
-            amount: t.amount
-        }))
-    );
-
-    const spendingData = Array.from({ length: 6 }, (_, index) => {
+const spendingData = Array.from({ length: 6 }, (_, index) => {
         const date = new Date();
 
         date.setDate(1);
@@ -374,7 +345,7 @@ function Dashboard() {
         const monthIndex = date.getMonth();
 
         const amount = transactions.reduce((total, transaction) => {
-            const expenseDate = new Date(transaction.date);
+            const expenseDate = parseLocalDate(transaction.date);
 
             if (
                 expenseDate.getFullYear() === year &&
@@ -630,11 +601,7 @@ function Dashboard() {
                                                 }`}
                                                 key={transaction.id}
                                                 onBlur={e => {
-                                                    if (
-                                                        !e.currentTarget.contains(
-                                                            e.relatedTarget
-                                                        )
-                                                    ) {
+                                                    if (editingId === transaction.id && !e.currentTarget.contains(e.relatedTarget)) {
                                                         handleSave(transaction.id);
                                                     }
                                                 }}
@@ -685,7 +652,7 @@ function Dashboard() {
                                                 )}
 
                                                 <span data-label="Date">
-                                                    {transaction.date}
+                                                    {formatExpenseDate(transaction.date)}
                                                 </span>
 
                                                 {editingId === transaction.id ? (
