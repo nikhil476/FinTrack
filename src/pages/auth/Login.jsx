@@ -1,5 +1,6 @@
-import React, { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { API_BASE_URL } from "../../api.js";
 import "./Login.css";
 
 function Login() {
@@ -7,48 +8,57 @@ function Login() {
     const [password, setPassword] = useState("");
     const [message, setMessage] = useState("");
     const [showPassword, setShowPassword] = useState(false);
+    const [isSubmitting, setIsSubmitting] = useState(false);
 
     const navigate = useNavigate();
 
     async function handleSubmit(event) {
         event.preventDefault();
+
+        if (isSubmitting) return;
+
         setMessage("");
 
-        if (!email.trim() || !password.trim()) {
-            setMessage("All fields are required.");
+        const normalizedEmail = email.trim().toLowerCase();
+
+        if (!normalizedEmail || !password) {
+            setMessage("Email and password are required.");
             return;
         }
 
-        if (!/\S+@\S+\.\S+/.test(email)) {
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
             setMessage("Please enter a valid email address.");
             return;
         }
 
-        try {
-            const response = await fetch(
-                "https://fintrack-api-da0c.onrender.com/api/auth/login",
-                {
-                    method: "POST",
-                    credentials: "include",
-                    headers: {
-                        "Content-Type": "application/json"
-                    },
-                    body: JSON.stringify({ email, password })
-                }
-            );
+        setIsSubmitting(true);
 
-            const data = await response.json();
+        try {
+            const response = await fetch(`${API_BASE_URL}/api/auth/login`, {
+                method: "POST",
+                credentials: "include",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    email: normalizedEmail,
+                    password
+                })
+            });
+
+            const data = await response.json().catch(() => ({}));
 
             if (!response.ok) {
-                setMessage(data.message || "Invalid email or password.");
+                setMessage(data.message || "Unable to sign in. Please check your details and try again.");
                 return;
             }
 
-            navigate("/dashboard");
-
+            navigate("/dashboard", { replace: true });
         } catch (error) {
             console.error("Login error:", error);
             setMessage("Unable to connect to the server. Please try again.");
+        } finally {
+            setIsSubmitting(false);
         }
     }
 
@@ -58,15 +68,19 @@ function Login() {
                 <h1>Welcome back</h1>
                 <p>Sign in to manage your finances.</p>
 
-                <form onSubmit={handleSubmit}>
+                <form onSubmit={handleSubmit} aria-busy={isSubmitting}>
                     <div className="form-group">
                         <label htmlFor="email">Email address</label>
                         <input
                             id="email"
                             type="email"
-                            onChange={(e) => setEmail(e.target.value)}
                             value={email}
+                            onChange={(event) => setEmail(event.target.value)}
                             placeholder="you@email.com"
+                            autoComplete="email"
+                            autoCapitalize="none"
+                            spellCheck="false"
+                            maxLength={254}
                             required
                         />
                     </div>
@@ -78,29 +92,35 @@ function Login() {
                             <input
                                 id="password"
                                 type={showPassword ? "text" : "password"}
-                                onChange={(e) => setPassword(e.target.value)}
                                 value={password}
+                                onChange={(event) => setPassword(event.target.value)}
                                 placeholder="Enter your password"
+                                autoComplete="current-password"
                                 required
                             />
 
-                            <span
+                            <button
                                 className="password-toggle"
-                                onClick={() => setShowPassword(!showPassword)}
+                                type="button"
+                                onClick={() => setShowPassword((visible) => !visible)}
+                                aria-label={showPassword ? "Hide password" : "Show password"}
+                                aria-pressed={showPassword}
                             >
-                                {showPassword ? "🙈" : "👁"}
-                            </span>
+                                {showPassword ? "Hide" : "Show"}
+                            </button>
                         </div>
                     </div>
 
-                    <button type="submit">Sign in</button>
+                    <button type="submit" disabled={isSubmitting}>
+                        {isSubmitting ? "Signing in..." : "Sign in"}
+                    </button>
                 </form>
 
                 <p>
-                    Don't have an account? <a href="/register">Create one</a>
+                    Don't have an account? <Link to="/register">Create one</Link>
                 </p>
 
-                <p>{message}</p>
+                <p role="alert" aria-live="polite">{message}</p>
             </div>
         </div>
     );
